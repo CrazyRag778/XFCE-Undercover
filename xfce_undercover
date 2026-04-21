@@ -1,0 +1,79 @@
+#!/bin/bash
+
+STATE_FILE="$HOME/.xfu_undercover_state"
+BACKUP_DIR="$HOME/.config/xfce-undercover/Backup"
+WALLPAPER_UNDERCOVER="$(pwd)/wallpaper.jpg"   # your wallpaper.jpg in same folder
+
+mkdir -p "$BACKUP_DIR"
+
+# Helper: get current wallpaper property path automatically
+get_wallpaper_prop() {
+    xfconf-query -c xfce4-desktop -l | grep last-image | head -n 1
+}
+
+enable_undercover() {
+    echo "Enabling XFCE Undercover mode…"
+
+    WALL_PROP=$(get_wallpaper_prop)
+
+    echo "Saving current config…"
+    xfconf-query -c xsettings -p /Net/ThemeName > "$BACKUP_DIR/gtk_theme.txt"
+    xfconf-query -c xfwm4 -p /general/theme > "$BACKUP_DIR/wm_theme.txt"
+    xfconf-query -c xfwm4 -p /general/button_layout > "$BACKUP_DIR/wm_button_layout.txt"
+    xfconf-query -c xsettings -p /Net/IconThemeName > "$BACKUP_DIR/icon_theme.txt"
+    xfconf-query -c xsettings -p /Gtk/CursorThemeName > "$BACKUP_DIR/cursor_theme.txt"
+    xfconf-query -c xsettings -p /Gtk/FontName > "$BACKUP_DIR/font.txt"
+
+    # Save wallpaper
+    xfconf-query -c xfce4-desktop -p "$WALL_PROP" > "$BACKUP_DIR/wallpaper.txt"
+
+    echo "Applying Undercover config…"
+    xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "Windows-10"
+    xfconf-query -c xfwm4 -p /general/theme -n -t string -s "Windows-10"
+    xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "|HMC"
+    xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "Windows-10-Icons"
+    xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "Windows-10-Icons"
+    xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "Liberation Sans 11"
+
+    # Set undercover wallpaper
+    xfconf-query -c xfce4-desktop -p "$WALL_PROP" --create -t string -s "$WALLPAPER_UNDERCOVER"
+
+    echo "Undercover enabled!"
+    echo "1" > "$STATE_FILE"
+}
+
+disable_undercover() {
+    echo "Disabling XFCE Undercover mode…"
+
+    WALL_PROP=$(get_wallpaper_prop)
+
+    if [ ! -f "$BACKUP_DIR/gtk_theme.txt" ]; then
+        echo "Backup files not found — cannot restore!"
+        exit 1
+    fi
+
+    echo "Restoring old config…"
+    xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "$(cat "$BACKUP_DIR/gtk_theme.txt")"
+    xfconf-query -c xfwm4 -p /general/theme -n -t string -s "$(cat "$BACKUP_DIR/wm_theme.txt")"
+    xfconf-query -c xfwm4 -p /general/button_layout -n -t string -s "$(cat "$BACKUP_DIR/wm_button_layout.txt")"
+    xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s "$(cat "$BACKUP_DIR/icon_theme.txt")"
+    xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "$(cat "$BACKUP_DIR/cursor_theme.txt")"
+    xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "$(cat "$BACKUP_DIR/font.txt")"
+
+    # Restore wallpaper
+    xfconf-query -c xfce4-desktop -p "$WALL_PROP" --create -t string -s "$(cat "$BACKUP_DIR/wallpaper.txt")"
+
+    echo "Undercover disabled!"
+    echo "0" > "$STATE_FILE"
+}
+
+# Initialize state file if missing
+[ ! -f "$STATE_FILE" ] && echo "0" > "$STATE_FILE"
+
+STATE=$(cat "$STATE_FILE")
+
+if [ "$STATE" = "0" ]; then
+    enable_undercover
+else
+    disable_undercover
+fi
